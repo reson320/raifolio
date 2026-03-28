@@ -48,15 +48,25 @@
     padding: 1rem;
   }
 
+  .market-card-heading {
+    min-width: 0;
+  }
+
   .market-card-skeleton {
     overflow: hidden;
   }
 
   .market-card-title,
   .indicator-chart-title {
+    display: -webkit-box;
     font-size: 0.95rem;
     font-weight: 600;
     line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-word;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .market-card-symbol,
