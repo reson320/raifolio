@@ -1,9 +1,9 @@
 {
-  "name": "ghostfolio",
+  "name": "raifolio",
   "version": "2.251.0",
-  "homepage": "https://ghostfol.io",
+  "homepage": "https://github.com/reson320/raifolio",
   "license": "AGPL-3.0",
-  "repository": "https://github.com/ghostfolio/ghostfolio",
+  "repository": "https://github.com/reson320/raifolio",
   "scripts": {
     "affected": "nx affected",
     "affected:apps": "nx affected:apps",
@@ -39,7 +39,7 @@
     "prisma": "prisma",
     "replace-placeholders-in-build": "node ./replace.build.mjs",
     "start": "node dist/apps/api/main",
-    "start:client": "nx run client:copy-assets && nx run client:serve --configuration=development-en --hmr -o",
+    "start:client": "nx run client:copy-assets && nx run client:serve --configuration=development-zh-TW --hmr -o",
     "start:production": "npm run database:migrate && npm run database:seed && node main",
     "start:server": "nx run api:copy-assets && nx run api:serve --watch",
     "start:storybook": "nx run ui:storybook",
