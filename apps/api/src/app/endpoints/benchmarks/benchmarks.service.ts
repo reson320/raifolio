@@ -48,7 +48,7 @@ export class BenchmarksService {
     const userCurrency = user.settings.settings.baseCurrency;
     const userId = user.id;
 
-    const { chart } = await this.portfolioService.getPerformance({
+    await this.portfolioService.getPerformance({
       dateRange,
       filters,
       impersonationId,
@@ -71,41 +71,43 @@ export class BenchmarksService {
           dataSource,
           symbol,
           date: {
-            in: chart.map(({ date }) => {
-              return resetHours(parseDate(date));
-            })
+            gte: resetHours(startDate),
+            lte: resetHours(endDate)
           }
         }
       })
     ]);
 
+    const benchmarkStartMarketDataItem = marketDataItems.find(({ date }) => {
+      return isSameDay(date, startDate);
+    }) ?? marketDataItems[0];
+
+    if (!benchmarkStartMarketDataItem?.marketPrice) {
+      Logger.error(
+        `No historical market data has been found for ${symbol} (${dataSource}) between ${format(
+          startDate,
+          DATE_FORMAT
+        )} and ${format(endDate, DATE_FORMAT)}`,
+        'BenchmarkService'
+      );
+
+      return { marketData };
+    }
+
+    const benchmarkStartDate = benchmarkStartMarketDataItem.date;
+    const marketPriceAtStartDate = benchmarkStartMarketDataItem.marketPrice;
+
     const exchangeRates =
       await this.exchangeRateDataService.getExchangeRatesByCurrency({
-        startDate,
+        startDate: benchmarkStartDate,
         currencies: [currentSymbolItem.currency],
         targetCurrency: userCurrency
       });
 
     const exchangeRateAtStartDate =
       exchangeRates[`${currentSymbolItem.currency}${userCurrency}`]?.[
-        format(startDate, DATE_FORMAT)
+        format(benchmarkStartDate, DATE_FORMAT)
       ];
-
-    const marketPriceAtStartDate = marketDataItems?.find(({ date }) => {
-      return isSameDay(date, startDate);
-    })?.marketPrice;
-
-    if (!marketPriceAtStartDate) {
-      Logger.error(
-        `No historical market data has been found for ${symbol} (${dataSource}) at ${format(
-          startDate,
-          DATE_FORMAT
-        )}`,
-        'BenchmarkService'
-      );
-
-      return { marketData };
-    }
 
     for (const marketDataItem of marketDataItems) {
       const exchangeRate =
