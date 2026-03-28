@@ -2,7 +2,7 @@ import {
   getTooltipOptions,
   getVerticalHoverLinePlugin
 } from '@ghostfolio/common/chart-helper';
-import { primaryColorRgb, secondaryColorRgb } from '@ghostfolio/common/config';
+import { primaryColorRgb } from '@ghostfolio/common/config';
 import {
   getBackgroundColor,
   getDateFormatString,
@@ -27,6 +27,7 @@ import {
   OnChanges,
   OnDestroy,
   Output,
+  SimpleChanges,
   ViewChild
 } from '@angular/core';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -47,8 +48,10 @@ import {
 } from 'chart.js';
 import 'chartjs-adapter-date-fns';
 import annotationPlugin from 'chartjs-plugin-annotation';
+import { differenceInCalendarDays } from 'date-fns';
 import { addIcons } from 'ionicons';
 import { arrowForwardOutline } from 'ionicons/icons';
+import { isNumber } from 'lodash';
 import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
 
 @Component({
@@ -68,23 +71,38 @@ import { NgxSkeletonLoaderModule } from 'ngx-skeleton-loader';
   templateUrl: './benchmark-comparator.component.html'
 })
 export class GfBenchmarkComparatorComponent implements OnChanges, OnDestroy {
-  @Input() benchmark: Partial<SymbolProfile>;
-  @Input() benchmarkDataItems: LineChartItem[] = [];
+  @Input() benchmarkDataItems: {
+    id: string;
+    items: LineChartItem[];
+    label: string;
+  }[] = [];
   @Input() benchmarks: Partial<SymbolProfile>[];
+  @Input() selectedBenchmarkIds: string[] = [];
   @Input() colorScheme: ColorScheme;
   @Input() isLoading: boolean;
   @Input() locale = getLocale();
   @Input() performanceDataItems: LineChartItem[];
   @Input() user: User;
 
-  @Output() benchmarkChanged = new EventEmitter<string>();
+  @Output() benchmarkChanged = new EventEmitter<string[]>();
 
   @ViewChild('chartCanvas') chartCanvas: ElementRef<HTMLCanvasElement>;
 
   public chart: Chart<'line'>;
   public hasPermissionToAccessAdminControl: boolean;
+  public legendItems: { color: string; label: string }[] = [];
+  public localSelectedBenchmarkIds: string[] = [];
   public routerLinkAdminControlMarketData =
     internalRoutes.adminControl.subRoutes.marketData.routerLink;
+  private readonly benchmarkColors = [
+    'rgb(14, 165, 233)',
+    'rgb(249, 115, 22)',
+    'rgb(34, 197, 94)',
+    'rgb(239, 68, 68)',
+    'rgb(168, 85, 247)',
+    'rgb(234, 179, 8)',
+    'rgb(236, 72, 153)'
+  ];
 
   public constructor() {
     Chart.register(
@@ -102,19 +120,24 @@ export class GfBenchmarkComparatorComponent implements OnChanges, OnDestroy {
     addIcons({ arrowForwardOutline });
   }
 
-  public ngOnChanges() {
+  public ngOnChanges(changes: SimpleChanges) {
     this.hasPermissionToAccessAdminControl = hasPermission(
       this.user?.permissions,
       permissions.accessAdminControl
     );
+
+    if (changes['selectedBenchmarkIds']) {
+      this.localSelectedBenchmarkIds = [...(this.selectedBenchmarkIds ?? [])];
+    }
 
     if (this.performanceDataItems) {
       this.initialize();
     }
   }
 
-  public onChangeBenchmark(symbolProfileId: string) {
-    this.benchmarkChanged.next(symbolProfileId);
+  public onChangeBenchmark(symbolProfileIds: string[]) {
+    this.localSelectedBenchmarkIds = [...(symbolProfileIds ?? [])];
+    this.benchmarkChanged.next(this.localSelectedBenchmarkIds);
   }
 
   public ngOnDestroy() {
@@ -122,37 +145,70 @@ export class GfBenchmarkComparatorComponent implements OnChanges, OnDestroy {
   }
 
   private initialize() {
-    const benchmarkDataValues: Record<string, number> = {};
+    const normalizedPerformanceDataItems = this.normalizeSeries(
+      this.performanceDataItems
+    );
+    const timeUnit = this.getTimeUnit(normalizedPerformanceDataItems);
+    this.legendItems = [
+      {
+        color: `rgb(${primaryColorRgb.r}, ${primaryColorRgb.g}, ${primaryColorRgb.b})`,
+        label: $localize`Portfolio`
+      }
+    ];
 
-    for (const { date, value } of this.benchmarkDataItems) {
-      benchmarkDataValues[date] = value;
+    const datasets: ChartData<'line'>['datasets'] = [
+      {
+        backgroundColor: `rgb(${primaryColorRgb.r}, ${primaryColorRgb.g}, ${primaryColorRgb.b})`,
+        borderColor: `rgb(${primaryColorRgb.r}, ${primaryColorRgb.g}, ${primaryColorRgb.b})`,
+        borderWidth: 2,
+        data: normalizedPerformanceDataItems.map(({ date, value }) => {
+          return { x: parseDate(date).getTime(), y: value * 100 };
+        }),
+        label: $localize`Portfolio`
+      }
+    ];
+
+    for (const [index, benchmarkSeries] of this.benchmarkDataItems.entries()) {
+      const benchmarkDataValues: Record<string, number> = {};
+      const normalizedBenchmarkDataItems = this.normalizeSeries(
+        benchmarkSeries.items
+      );
+
+      for (const { date, value } of normalizedBenchmarkDataItems) {
+        benchmarkDataValues[date] = value;
+      }
+
+      const color =
+        this.benchmarkColors[index % this.benchmarkColors.length] ??
+        this.benchmarkColors[0];
+
+      this.legendItems.push({
+        color,
+        label: benchmarkSeries.label
+      });
+
+      datasets.push({
+        backgroundColor: color,
+        borderColor: color,
+        borderWidth: 2,
+        data: normalizedPerformanceDataItems.map(({ date }, itemIndex) => {
+          const benchmarkValue = benchmarkDataValues[date];
+
+          return {
+            x: parseDate(date).getTime(),
+            y:
+              itemIndex === 0
+                ? 0
+                : isNumber(benchmarkValue)
+                  ? benchmarkValue
+                  : null
+          };
+        }),
+        label: benchmarkSeries.label
+      });
     }
 
-    const data: ChartData<'line'> = {
-      datasets: [
-        {
-          backgroundColor: `rgb(${primaryColorRgb.r}, ${primaryColorRgb.g}, ${primaryColorRgb.b})`,
-          borderColor: `rgb(${primaryColorRgb.r}, ${primaryColorRgb.g}, ${primaryColorRgb.b})`,
-          borderWidth: 2,
-          data: this.performanceDataItems.map(({ date, value }) => {
-            return { x: parseDate(date).getTime(), y: value * 100 };
-          }),
-          label: $localize`Portfolio`
-        },
-        {
-          backgroundColor: `rgb(${secondaryColorRgb.r}, ${secondaryColorRgb.g}, ${secondaryColorRgb.b})`,
-          borderColor: `rgb(${secondaryColorRgb.r}, ${secondaryColorRgb.g}, ${secondaryColorRgb.b})`,
-          borderWidth: 2,
-          data: this.performanceDataItems.map(({ date }) => {
-            return {
-              x: parseDate(date).getTime(),
-              y: benchmarkDataValues[date]
-            };
-          }),
-          label: this.benchmark?.name ?? $localize`Benchmark`
-        }
-      ]
-    };
+    const data: ChartData<'line'> = { datasets };
 
     if (this.chartCanvas) {
       if (this.chart) {
@@ -178,7 +234,7 @@ export class GfBenchmarkComparatorComponent implements OnChanges, OnDestroy {
               }
             },
             interaction: { intersect: false, mode: 'index' },
-            maintainAspectRatio: true,
+            maintainAspectRatio: false,
             plugins: {
               annotation: {
                 annotations: {
@@ -210,10 +266,40 @@ export class GfBenchmarkComparatorComponent implements OnChanges, OnDestroy {
                 grid: {
                   display: false
                 },
+                ticks: {
+                  autoSkip: true,
+                  color: `rgba(${getTextColor(this.colorScheme)}, 0.7)`,
+                  display: true,
+                  callback: (value) => {
+                    const date = new Date(value);
+
+                    return new Intl.DateTimeFormat(this.locale, {
+                      ...(timeUnit === 'month'
+                        ? { month: 'short', year: '2-digit' }
+                        : timeUnit === 'quarter'
+                          ? { month: 'short', year: 'numeric' }
+                          : { year: 'numeric' })
+                    }).format(date);
+                  },
+                  maxRotation: 0,
+                  maxTicksLimit: 6,
+                  minRotation: 0,
+                  padding: 8
+                },
                 type: 'time',
                 time: {
+                  displayFormats: {
+                    month: 'MMM yy',
+                    quarter: 'MMM yyyy',
+                    year: 'yyyy'
+                  },
                   tooltipFormat: getDateFormatString(this.locale),
-                  unit: 'year'
+                  unit: timeUnit
+                },
+                title: {
+                  color: `rgba(${getTextColor(this.colorScheme)}, 0.7)`,
+                  display: true,
+                  text: $localize`Date`
                 }
               },
               y: {
@@ -267,5 +353,54 @@ export class GfBenchmarkComparatorComponent implements OnChanges, OnDestroy {
       xAlign: 'center',
       yAlign: 'bottom'
     };
+  }
+
+  private normalizeSeries(items: LineChartItem[] = []) {
+    if (!items.length) {
+      return [];
+    }
+
+    const firstComparableItem = items.find(({ value }) => isNumber(value));
+
+    if (!firstComparableItem || !isNumber(firstComparableItem.value)) {
+      return items;
+    }
+
+    return items.map(({ date, value }, index) => {
+      const normalizedValue =
+        isNumber(value) && isNumber(firstComparableItem.value)
+          ? value - firstComparableItem.value
+          : value;
+
+      return {
+        date,
+        value: index === 0 ? 0 : normalizedValue
+      };
+    });
+  }
+
+  private getTimeUnit(items: LineChartItem[]): 'month' | 'quarter' | 'year' {
+    if (items.length < 2) {
+      return 'month';
+    }
+
+    const startDate = parseDate(items[0].date);
+    const endDate = parseDate(items.at(-1)?.date);
+
+    if (!startDate || !endDate) {
+      return 'month';
+    }
+
+    const days = differenceInCalendarDays(endDate, startDate);
+
+    if (days <= 550) {
+      return 'month';
+    }
+
+    if (days <= 2200) {
+      return 'quarter';
+    }
+
+    return 'year';
   }
 }

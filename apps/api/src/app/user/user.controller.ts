@@ -155,7 +155,7 @@ export class UserController {
   public async updateUserSetting(@Body() data: UpdateUserSettingDto) {
     if (
       size(data) === 1 &&
-      (data.benchmark || data.dateRange) &&
+      (data.benchmark || data.benchmarks || data.dateRange) &&
       this.request.user.role === 'DEMO'
     ) {
       // Allow benchmark or date range change for demo user
@@ -178,6 +178,17 @@ export class UserController {
       this.request.user.settings.settings as UserSettings,
       data
     );
+
+    if ('benchmarks' in data) {
+      userSettings.benchmarks = data.benchmarks;
+    }
+
+    if ('benchmarks' in data && (!data.benchmarks || data.benchmarks.length === 0)) {
+      userSettings.benchmark = undefined;
+      userSettings.benchmarks = undefined;
+    } else if ('benchmarks' in data) {
+      userSettings.benchmark = data.benchmarks?.[0];
+    }
 
     for (const key in userSettings) {
       if (userSettings[key] === false || userSettings[key] === null) {
