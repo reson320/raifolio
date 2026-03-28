@@ -4,4 +4,112 @@
   gf-line-chart {
     aspect-ratio: 16 / 9;
   }
+
+  .market-insight-board {
+    background:
+      radial-gradient(circle at top left, rgba(var(--palette-primary-500), 0.12), transparent 28rem),
+      linear-gradient(
+        180deg,
+        rgba(var(--palette-foreground-base-dark), 0.03),
+        rgba(var(--palette-foreground-base-dark), 0.01)
+      );
+    border: 1px solid rgba(var(--light-dividers), 0.08);
+    border-radius: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  .market-insight-header {
+    align-items: end;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .market-insight-copy {
+    color: rgba(var(--light-secondary-text));
+    max-width: 40rem;
+  }
+
+  .market-card-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+
+  .market-card,
+  .market-insight-panel {
+    backdrop-filter: blur(10px);
+    background: rgba(var(--palette-foreground-base-dark), 0.04);
+    border: 1px solid rgba(var(--light-dividers), 0.08);
+    border-radius: 1.25rem;
+  }
+
+  .market-card {
+    padding: 1rem;
+  }
+
+  .market-card-skeleton {
+    overflow: hidden;
+  }
+
+  .market-card-title,
+  .indicator-chart-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .market-card-symbol,
+  .indicator-chart-symbol {
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .market-card-condition {
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  .market-card-price {
+    font-size: 1.1rem;
+    min-height: 2rem;
+  }
+
+  .market-card-performance {
+    min-height: 3rem;
+  }
+
+  .market-card-chart {
+    display: block;
+    margin-top: 0.5rem;
+  }
+
+  .market-insight-panel {
+    padding: 1rem;
+  }
+
+  .indicator-chart-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  }
+
+  .indicator-chart-card {
+    background: rgba(var(--palette-foreground-base-dark), 0.03);
+    border: 1px solid rgba(var(--light-dividers), 0.06);
+    border-radius: 1rem;
+    padding: 0.9rem;
+  }
+
+  @media (max-width: 991.98px) {
+    .market-insight-board {
+      padding: 1rem;
+    }
+
+    .market-insight-header {
+      align-items: start;
+      flex-direction: column;
+    }
+  }
 }

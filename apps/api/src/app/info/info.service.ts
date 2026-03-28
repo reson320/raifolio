@@ -5,6 +5,7 @@ import { BenchmarkService } from '@ghostfolio/api/services/benchmark/benchmark.s
 import { ConfigurationService } from '@ghostfolio/api/services/configuration/configuration.service';
 import { ExchangeRateDataService } from '@ghostfolio/api/services/exchange-rate-data/exchange-rate-data.service';
 import { PropertyService } from '@ghostfolio/api/services/property/property.service';
+import { environment } from '@ghostfolio/api/environments/environment';
 import {
   DEFAULT_CURRENCY,
   HEADER_KEY_TOKEN,
@@ -115,11 +116,23 @@ export class InfoService {
       globalPermissions.push(permissions.createUserAccount);
     }
 
+    if (!environment.production) {
+      info.fearAndGreedDataSource = encodeDataSource(
+        ghostfolioFearAndGreedIndexDataSourceStocks
+      );
+
+      globalPermissions.push(
+        ...Object.values(permissions).filter((permission) => {
+          return permission !== permissions.enableSubscriptionInterstitial;
+        })
+      );
+    }
+
     return {
       ...info,
       benchmarks,
       demoAuthToken,
-      globalPermissions,
+      globalPermissions: Array.from(new Set(globalPermissions)),
       isReadOnlyMode,
       statistics,
       subscriptionOffer,

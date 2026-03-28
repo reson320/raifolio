@@ -44,6 +44,7 @@ import {
 } from '@ghostfolio/common/permissions';
 import { UserWithSettings } from '@ghostfolio/common/types';
 import { PerformanceCalculationType } from '@ghostfolio/common/types/performance-calculation-type.type';
+import { SubscriptionType } from '@ghostfolio/common/enums';
 
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -282,6 +283,15 @@ export class UserService {
         ? 'max'
         : ((user.settings.settings as UserSettings)?.dateRange ?? 'max');
 
+    if (
+      !(user.settings.settings as UserSettings)?.benchmarks?.length &&
+      (user.settings.settings as UserSettings)?.benchmark
+    ) {
+      (user.settings.settings as UserSettings).benchmarks = [
+        (user.settings.settings as UserSettings).benchmark
+      ];
+    }
+
     // Set default value for performance calculation type
     if (!(user.settings.settings as UserSettings)?.performanceCalculationType) {
       (user.settings.settings as UserSettings).performanceCalculationType =
@@ -482,6 +492,7 @@ export class UserService {
 
         // Reset benchmark
         user.settings.settings.benchmark = undefined;
+        user.settings.settings.benchmarks = undefined;
 
         // Reset holdings view mode
         user.settings.settings.holdingsViewMode = undefined;
@@ -537,6 +548,20 @@ export class UserService {
 
       if (!environment.production) {
         currentPermissions.push(permissions.impersonateAllUsers);
+      }
+    }
+
+    if (!environment.production) {
+      currentPermissions = Object.values(permissions).filter((permission) => {
+        return permission !== permissions.enableSubscriptionInterstitial;
+      });
+
+      if (this.configurationService.get('ENABLE_FEATURE_SUBSCRIPTION')) {
+        user.subscription = {
+          ...(user.subscription ?? {}),
+          offer: user.subscription?.offer,
+          type: SubscriptionType.Premium
+        };
       }
     }
 

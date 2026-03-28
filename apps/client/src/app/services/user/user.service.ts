@@ -12,6 +12,7 @@ import { Observable, Subject, of } from 'rxjs';
 import { throwError } from 'rxjs';
 import { catchError, map, takeUntil } from 'rxjs/operators';
 
+import { environment } from '../../../environments/environment';
 import { SubscriptionInterstitialDialogParams } from '../../components/subscription-interstitial-dialog/interfaces/interfaces';
 import { GfSubscriptionInterstitialDialogComponent } from '../../components/subscription-interstitial-dialog/subscription-interstitial-dialog.component';
 import { UserStoreActions } from './user-store.actions';
@@ -143,6 +144,7 @@ export class UserService extends ObservableStore<UserStoreState> {
         this.setState({ user }, UserStoreActions.GetUser);
 
         if (
+          environment.production &&
           hasPermission(
             user.permissions,
             permissions.enableSubscriptionInterstitial

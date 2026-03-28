@@ -36,6 +36,7 @@ import { filter } from 'rxjs/operators';
 import { GfFooterComponent } from './components/footer/footer.component';
 import { GfHeaderComponent } from './components/header/header.component';
 import { GfHoldingDetailDialogComponent } from './components/holding-detail-dialog/holding-detail-dialog.component';
+import { environment } from '../environments/environment';
 import { GfAppQueryParams } from './interfaces/interfaces';
 import { ImpersonationStorageService } from './services/impersonation-storage.service';
 import { UserService } from './services/user/user.service';
@@ -188,7 +189,7 @@ export class GfAppComponent implements OnInit {
               index === -1
                 ? ''
                 : this.title.getTitle().substring(0, index).trim();
-            this.pageTitle = title.length <= 15 ? title : 'Ghostfolio';
+            this.pageTitle = title.length <= 15 ? title : 'Raifolio';
 
             this.changeDetectorRef.markForCheck();
           });
@@ -202,10 +203,10 @@ export class GfAppComponent implements OnInit {
       .subscribe((state) => {
         this.user = state.user;
 
-        this.canCreateAccount = hasPermission(
-          this.user?.permissions,
-          permissions.createUserAccount
-        );
+        this.canCreateAccount = environment.production
+          ? !this.user &&
+            hasPermission(this.user?.permissions, permissions.createUserAccount)
+          : false;
 
         this.hasInfoMessage =
           this.canCreateAccount || !!this.user?.systemMessage;
