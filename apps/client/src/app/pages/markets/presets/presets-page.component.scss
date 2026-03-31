@@ -1,0 +1,131 @@
+:host {
+  display: block;
+}
+
+.presets-page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.presets-page-header,
+.preset-toolbar,
+.preset-hero,
+.preset-panel,
+.presets-empty {
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 1rem;
+  padding: 1.25rem;
+}
+
+.preset-selector {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.preset-card {
+  background: #0f172a;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 1rem;
+  color: inherit;
+  cursor: pointer;
+  padding: 1rem 1.125rem;
+  text-align: left;
+  transition:
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.preset-card:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  transform: translateY(-1px);
+}
+
+.preset-card.is-active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+}
+
+.preset-card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.preset-toolbar {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
+.preset-toolbar-group {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.toolbar-label,
+.preset-hero-kicker {
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.preset-hero {
+  align-items: flex-start;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.preset-meta {
+  color: #94a3b8;
+  display: grid;
+  gap: 0.35rem;
+  text-align: right;
+}
+
+.preset-panel {
+  overflow: hidden;
+}
+
+.chart-panel-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.preset-thresholds {
+  margin-bottom: 0.75rem;
+}
+
+.preset-empty-state {
+  line-height: 1.7;
+  min-height: 10rem;
+}
+
+.chart-host {
+  width: 100%;
+}
+
+.chart-host-main {
+  min-height: 26.25rem;
+}
+
+.chart-host-secondary {
+  min-height: 16.25rem;
+}
+
+@media (max-width: 960px) {
+  .preset-hero,
+  .preset-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .preset-meta {
+    text-align: left;
+  }
+}

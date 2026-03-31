@@ -12,6 +12,7 @@ import {
 import { DEFAULT_CURRENCY } from '@ghostfolio/common/config';
 import { DATE_FORMAT } from '@ghostfolio/common/helper';
 import {
+  ChartCandle,
   DataProviderHistoricalResponse,
   DataProviderInfo,
   DataProviderResponse,
@@ -169,6 +170,50 @@ export class YahooFinanceService implements DataProviderInterface {
         );
       }
     }
+  }
+
+  public async getHistoricalCandles({
+    from,
+    symbol,
+    to
+  }: GetHistoricalParams): Promise<ChartCandle[]> {
+    if (isSameDay(from, to)) {
+      to = addDays(to, 1);
+    }
+
+    const historicalResult = this.convertToHistoricalResult(
+      await this.yahooFinance.chart(
+        this.yahooFinanceDataEnhancerService.convertToYahooFinanceSymbol(
+          symbol
+        ),
+        {
+          interval: '1d',
+          period1: format(from, DATE_FORMAT),
+          period2: format(to, DATE_FORMAT)
+        }
+      )
+    );
+
+    return historicalResult
+      .filter(({ close, date, high, low, open }) => {
+        return (
+          date &&
+          open !== null &&
+          high !== null &&
+          low !== null &&
+          close !== null
+        );
+      })
+      .map(({ close, date, high, low, open, volume }) => {
+        return {
+          close,
+          date: format(date, DATE_FORMAT),
+          high,
+          low,
+          open,
+          volume: volume ?? undefined
+        };
+      });
   }
 
   public getMaxNumberOfSymbolsPerRequest() {

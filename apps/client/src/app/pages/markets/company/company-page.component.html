@@ -1,0 +1,225 @@
+<div class="company-page">
+  <div class="company-page-header">
+    <div>
+      <h2 class="h3 mb-2">公司資訊</h2>
+      <p class="mb-0 text-muted">
+        以公開資料呈現公司簡介、財務數字、估值與來源，方便你自行判斷。
+      </p>
+    </div>
+
+    <form
+      class="company-search"
+      [formGroup]="companyForm"
+      (ngSubmit)="navigateToAnalysis()"
+    >
+      <mat-form-field appearance="outline" class="company-search-field">
+        <mat-label>名稱、代號或 ISIN</mat-label>
+        <gf-symbol-autocomplete
+          formControlName="searchSymbol"
+          [allowedAssetSubClasses]="[stockAssetSubClass]"
+        />
+      </mat-form-field>
+      <button
+        color="primary"
+        mat-flat-button
+        type="submit"
+        [disabled]="companyForm.invalid"
+      >
+        <span>查看</span>
+      </button>
+    </form>
+  </div>
+
+  <div class="text-muted">
+    <small>
+      這裡目前只顯示上市公司股票，例如 Yahoo Finance 的 Micron（MU）。
+    </small>
+  </div>
+
+  @if (isUnsupportedStockSelection) {
+    <div class="company-banner company-banner-warning">
+      第一版公司資訊目前只支援上市公司股票。
+    </div>
+  }
+
+  @if (isLoading) {
+    <div class="company-grid">
+      @for (item of [1, 2, 3, 4]; track item) {
+        <div class="company-card">
+          <ngx-skeleton-loader
+            animation="pulse"
+            [theme]="{
+              height: '12rem',
+              width: '100%'
+            }"
+          />
+        </div>
+      }
+    </div>
+  } @else if (!companyAnalysis) {
+    <div class="company-empty">
+      <h3 class="h5 mb-2">選擇公司</h3>
+      <p class="mb-0 text-muted">
+        搜尋上市公司股票以載入公司簡介、財務數據與估值資訊。
+      </p>
+    </div>
+  } @else {
+    <div class="company-hero">
+      <div>
+        <div class="company-symbol">
+          {{ companyAnalysis.profile.symbol }}
+          @if (assetSubClassLabel) {
+            <span class="company-pill">{{ assetSubClassLabel }}</span>
+          }
+        </div>
+        <h1 class="h3 mb-2">
+          {{ companyAnalysis.profile.companyName || companyAnalysis.profile.symbol }}
+        </h1>
+        <p class="mb-0 text-muted">
+          {{
+            companyAnalysis.profile.industry ||
+              companyAnalysis.profile.sector ||
+              companyAnalysis.profile.exchange ||
+              ''
+          }}
+        </p>
+      </div>
+
+      @if (companyAnalysis.profile.website) {
+        <a
+          class="company-link"
+          rel="noreferrer"
+          target="_blank"
+          [href]="companyAnalysis.profile.website"
+        >
+          官方網站
+        </a>
+      }
+    </div>
+
+    @if (!companyAnalysis.isSupported) {
+      <div class="company-banner company-banner-warning">
+        {{ companyAnalysis.unsupportedReason }}
+      </div>
+    } @else {
+      <div class="company-grid">
+        <section class="company-card">
+          <div class="company-card-kicker">公司概況</div>
+          <dl class="company-metric-list">
+            <div>
+              <dt>交易所</dt>
+              <dd>{{ companyAnalysis.profile.exchange || '資料不足' }}</dd>
+            </div>
+            <div>
+              <dt>產業</dt>
+              <dd>{{ companyAnalysis.profile.industry || '資料不足' }}</dd>
+            </div>
+            <div>
+              <dt>部門</dt>
+              <dd>{{ companyAnalysis.profile.sector || '資料不足' }}</dd>
+            </div>
+            <div>
+              <dt>國家</dt>
+              <dd>{{ companyAnalysis.profile.country || '資料不足' }}</dd>
+            </div>
+            <div>
+              <dt>資料來源</dt>
+              <dd>{{ profileSourceLabel }}</dd>
+            </div>
+            <div>
+              <dt>更新時間</dt>
+              <dd>{{ formatDateTime(companyAnalysis.sourceMeta.profile.fetchedAt) }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="company-card company-card-wide">
+          <div class="company-card-kicker">公司簡介</div>
+          <p class="mb-3">{{ companyDescription }}</p>
+          <div class="company-source-line">
+            <span>來源：{{ profileSourceLabel }}</span>
+            <span>更新：{{ formatDateTime(companyAnalysis.sourceMeta.profile.fetchedAt) }}</span>
+          </div>
+        </section>
+
+        <section class="company-card">
+          <div class="company-card-kicker">財務數據</div>
+          <dl class="company-metric-list">
+            <div>
+              <dt>營收</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.fundamentals.revenue, 'currency') }}</dd>
+            </div>
+            <div>
+              <dt>營收年增率</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.fundamentals.revenueGrowthYoY, 'percent') }}</dd>
+            </div>
+            <div>
+              <dt>EBIT 利潤率</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.fundamentals.ebitMargin, 'percent') }}</dd>
+            </div>
+            <div>
+              <dt>營運現金流</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.fundamentals.operatingCashFlow, 'currency') }}</dd>
+            </div>
+            <div>
+              <dt>自由現金流</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.fundamentals.freeCashFlow, 'currency') }}</dd>
+            </div>
+            <div>
+              <dt>市值</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.fundamentals.marketCap, 'currency') }}</dd>
+            </div>
+          </dl>
+          <div class="company-source-line mt-3">
+            <span>來源：{{ fundamentalsSourceLabel }}</span>
+            <span>更新：{{ formatDateTime(companyAnalysis.sourceMeta.fundamentals.fetchedAt) }}</span>
+          </div>
+        </section>
+
+        <section class="company-card">
+          <div class="company-card-kicker">估值指標</div>
+          <dl class="company-metric-list">
+            <div>
+              <dt>P/E</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.valuation.pe) }}</dd>
+            </div>
+            <div>
+              <dt>P/S</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.valuation.ps) }}</dd>
+            </div>
+            <div>
+              <dt>P/B</dt>
+              <dd>{{ formatMetricLabel(companyAnalysis.valuation.pb) }}</dd>
+            </div>
+          </dl>
+          <div class="company-source-line mt-3">
+            <span>來源：{{ valuationSourceLabel }}</span>
+            <span>更新：{{ formatDateTime(companyAnalysis.sourceMeta.valuation.fetchedAt) }}</span>
+          </div>
+        </section>
+
+        <section class="company-card company-card-wide">
+          <div class="company-card-kicker">資料來源</div>
+          <div class="company-info-grid">
+            <div>
+              <div class="company-info-label">公司概況</div>
+              <div>{{ companyAnalysis.sourceMeta.profile.source || '未知' }}</div>
+            </div>
+            <div>
+              <div class="company-info-label">財務數據</div>
+              <div>{{ companyAnalysis.sourceMeta.fundamentals.source || '未知' }}</div>
+            </div>
+            <div>
+              <div class="company-info-label">估值指標</div>
+              <div>{{ companyAnalysis.sourceMeta.valuation.source || '未知' }}</div>
+            </div>
+            <div>
+              <div class="company-info-label">補充描述</div>
+              <div>{{ companyAnalysis.sourceMeta.businessModel.source || '未知' }}</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    }
+  }
+</div>

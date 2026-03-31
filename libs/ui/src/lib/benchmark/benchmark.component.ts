@@ -9,6 +9,7 @@ import {
   Benchmark,
   User
 } from '@ghostfolio/common/interfaces';
+import { publicRoutes } from '@ghostfolio/common/routes/routes';
 import { NotificationService } from '@ghostfolio/ui/notifications';
 
 import { CommonModule } from '@angular/common';
@@ -67,6 +68,7 @@ export class GfBenchmarkComponent {
   public readonly deviceType = input.required<string>();
   public readonly hasPermissionToDeleteItem = input<boolean>();
   public readonly locale = input(getLocale());
+  public readonly navigateToCompany = input(false);
   public readonly showSymbol = input(true);
   public readonly user = input<User>();
 
@@ -144,6 +146,16 @@ export class GfBenchmarkComponent {
     dataSource,
     symbol
   }: AssetProfileIdentifier) {
+    if (this.navigateToCompany()) {
+      this.router.navigate([
+        ...publicRoutes.markets.subRoutes.company.routerLink,
+        dataSource,
+        symbol
+      ]);
+
+      return;
+    }
+
     this.router.navigate([], {
       queryParams: { dataSource, symbol, benchmarkDetailDialog: true }
     });

@@ -21,16 +21,19 @@ import {
 
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, SymbolProfile } from '@prisma/client';
-import { format } from 'date-fns';
+import { format, isAfter, isBefore } from 'date-fns';
 
 @Injectable()
 export class RapidApiService implements DataProviderInterface {
+  private static CNN_FEAR_AND_GREED_URL =
+    'https://production.dataviz.cnn.io/index/fearandgreed/graphdata';
+
   public constructor(
     private readonly configurationService: ConfigurationService
   ) {}
 
   public canHandle() {
-    return !!this.configurationService.get('API_KEY_RAPID_API');
+    return true;
   }
 
   public async getAssetProfile({}: GetAssetProfileParams): Promise<
@@ -43,8 +46,8 @@ export class RapidApiService implements DataProviderInterface {
     return {
       dataSource: DataSource.RAPID_API,
       isPremium: false,
-      name: 'Rapid API',
-      url: 'https://rapidapi.com'
+      name: 'CNN Fear & Greed',
+      url: 'https://www.cnn.com/markets/fear-and-greed'
     };
   }
 
@@ -67,6 +70,29 @@ export class RapidApiService implements DataProviderInterface {
         ].includes(symbol)
       ) {
         const fgi = await this.getFearAndGreedIndex();
+        const historicalData = fgi?.historicalData ?? [];
+
+        const filteredHistoricalData = historicalData.filter(({ date }) => {
+          return (
+            !isBefore(date, from) &&
+            !isAfter(date, to)
+          );
+        });
+
+        if (filteredHistoricalData.length > 0) {
+          return {
+            [symbol]: filteredHistoricalData.reduce(
+              (accumulator, { date, value }) => {
+                accumulator[format(date, DATE_FORMAT)] = {
+                  marketPrice: value
+                };
+
+                return accumulator;
+              },
+              {}
+            )
+          };
+        }
 
         return {
           [symbol]: {
@@ -135,6 +161,7 @@ export class RapidApiService implements DataProviderInterface {
   }
 
   private async getFearAndGreedIndex(): Promise<{
+    historicalData: { date: Date; value: number }[];
     now: { value: number; valueText: string };
     previousClose: { value: number; valueText: string };
     oneWeekAgo: { value: number; valueText: string };
@@ -142,21 +169,55 @@ export class RapidApiService implements DataProviderInterface {
     oneYearAgo: { value: number; valueText: string };
   }> {
     try {
-      const { fgi } = await fetch(
-        `https://fear-and-greed-index.p.rapidapi.com/v1/fgi`,
-        {
-          headers: {
-            useQueryString: 'true',
-            'x-rapidapi-host': 'fear-and-greed-index.p.rapidapi.com',
-            'x-rapidapi-key': this.configurationService.get('API_KEY_RAPID_API')
-          },
-          signal: AbortSignal.timeout(
-            this.configurationService.get('REQUEST_TIMEOUT')
-          )
-        }
-      ).then((res) => res.json());
+      const response = await fetch(RapidApiService.CNN_FEAR_AND_GREED_URL, {
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          'Accept-Language': 'en-US,en;q=0.9',
+          Origin: 'https://www.cnn.com',
+          Referer: 'https://www.cnn.com/markets/fear-and-greed',
+          'Sec-Fetch-Dest': 'empty',
+          'Sec-Fetch-Mode': 'cors',
+          'Sec-Fetch-Site': 'same-site',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'
+        },
+        signal: AbortSignal.timeout(
+          this.configurationService.get('REQUEST_TIMEOUT')
+        )
+      }).then((res) => res.json());
 
-      return fgi;
+      return {
+        historicalData: (response?.fear_and_greed_historical?.data ?? [])
+          .filter((item: { x?: number; y?: number }) => {
+            return typeof item?.x === 'number' && typeof item?.y === 'number';
+          })
+          .map((item: { x: number; y: number }) => {
+            return {
+              date: new Date(item.x),
+              value: item.y
+            };
+          }),
+        now: this.mapCnnReading({
+          rating: response?.fear_and_greed?.rating,
+          score: response?.fear_and_greed?.score
+        }),
+        oneMonthAgo: this.mapCnnReading({
+          rating: response?.fear_and_greed?.rating,
+          score: response?.fear_and_greed?.previous_1_month
+        }),
+        oneWeekAgo: this.mapCnnReading({
+          rating: response?.fear_and_greed?.rating,
+          score: response?.fear_and_greed?.previous_1_week
+        }),
+        oneYearAgo: this.mapCnnReading({
+          rating: response?.fear_and_greed?.rating,
+          score: response?.fear_and_greed?.previous_1_year
+        }),
+        previousClose: this.mapCnnReading({
+          rating: response?.fear_and_greed?.rating,
+          score: response?.fear_and_greed?.previous_close
+        })
+      };
     } catch (error) {
       let message = error;
 
@@ -170,5 +231,12 @@ export class RapidApiService implements DataProviderInterface {
 
       return undefined;
     }
+  }
+
+  private mapCnnReading(reading: { rating?: string; score?: number } = {}) {
+    return {
+      value: reading?.score,
+      valueText: reading?.rating
+    };
   }
 }

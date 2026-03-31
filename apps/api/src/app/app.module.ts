@@ -40,6 +40,8 @@ import { AiModule } from './endpoints/ai/ai.module';
 import { ApiKeysModule } from './endpoints/api-keys/api-keys.module';
 import { AssetsModule } from './endpoints/assets/assets.module';
 import { BenchmarksModule } from './endpoints/benchmarks/benchmarks.module';
+import { ChartsModule } from './endpoints/charts/charts.module';
+import { CompaniesModule } from './endpoints/companies/companies.module';
 import { GhostfolioModule } from './endpoints/data-providers/ghostfolio/ghostfolio.module';
 import { MarketDataModule } from './endpoints/market-data/market-data.module';
 import { PlatformsModule } from './endpoints/platforms/platforms.module';
@@ -74,6 +76,8 @@ import { UserModule } from './user/user.module';
     AuthDeviceModule,
     AuthModule,
     BenchmarksModule,
+    ChartsModule,
+    CompaniesModule,
     ...(process.env.ENABLE_FEATURE_BULL_BOARD === 'true'
       ? [
           BullBoardModule.forRoot({
@@ -145,12 +149,28 @@ import { UserModule } from './user/user.module';
             let languageCode = DEFAULT_LANGUAGE_CODE;
 
             try {
-              const code = res.req.headers['accept-language']
-                .split(',')[0]
-                .split('-')[0];
+              const acceptedLanguages = String(
+                res.req.headers['accept-language'] ?? ''
+              )
+                .split(',')
+                .map((entry) => {
+                  return entry.split(';')[0].trim();
+                })
+                .filter(Boolean);
 
-              if (SUPPORTED_LANGUAGE_CODES.includes(code)) {
-                languageCode = code;
+              const matchedLanguageCode = acceptedLanguages.find((code) => {
+                return (
+                  SUPPORTED_LANGUAGE_CODES.includes(code) ||
+                  SUPPORTED_LANGUAGE_CODES.includes(code.split('-')[0])
+                );
+              });
+
+              if (matchedLanguageCode) {
+                languageCode = SUPPORTED_LANGUAGE_CODES.includes(
+                  matchedLanguageCode
+                )
+                  ? matchedLanguageCode
+                  : matchedLanguageCode.split('-')[0];
               }
             } catch {}
 

@@ -1,10 +1,12 @@
 import { GfFearAndGreedIndexComponent } from '@ghostfolio/client/components/fear-and-greed-index/fear-and-greed-index.component';
 import { UserService } from '@ghostfolio/client/services/user/user.service';
+import { ghostfolioFearAndGreedIndexSymbol } from '@ghostfolio/common/config';
 import { hasPermission, permissions } from '@ghostfolio/common/permissions';
 import { resetHours } from '@ghostfolio/common/helper';
 import {
   Benchmark,
   HistoricalDataItem,
+  InfoItem,
   MarketDataOfMarketsResponse,
   SymbolItem,
   ToggleOption,
@@ -56,7 +58,9 @@ export class GfMarketsComponent implements OnInit {
   public fearLabel = $localize`Fear`;
   public greedLabel = $localize`Greed`;
   public hasPermissionToAccessFearAndGreedIndex: boolean;
+  public hasPermissionToAccessFearAndGreedMarketData: boolean;
   public historicalDataItems: HistoricalDataItem[];
+  public info: InfoItem;
   public insightCards: MarketInsightCard[] = [];
   public insightCharts: MarketInsightChart[] = [];
   public fearAndGreedIndexMode: FearAndGreedIndexMode = 'STOCKS';
@@ -67,6 +71,7 @@ export class GfMarketsComponent implements OnInit {
   public isLoadingInsightBoard = true;
   public readonly numberOfDays = 365;
   public readonly insightCardCount = 6;
+  public readonly insightCardDays = 90;
   public readonly insightChartCount = 3;
   public readonly insightChartDays = 180;
   public user: User;
@@ -79,6 +84,7 @@ export class GfMarketsComponent implements OnInit {
     private userService: UserService
   ) {
     this.deviceType = this.deviceService.getDeviceInfo().deviceType;
+    this.info = this.dataService.fetchInfo();
 
     this.userService.stateChanged
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -86,16 +92,17 @@ export class GfMarketsComponent implements OnInit {
         if (state?.user) {
           this.user = state.user;
           this.hasPermissionToAccessFearAndGreedIndex = hasPermission(
+            this.info?.globalPermissions,
+            permissions.enableFearAndGreedIndex
+          );
+          this.hasPermissionToAccessFearAndGreedMarketData = hasPermission(
             this.user?.permissions,
             permissions.readMarketDataOfMarkets
           );
           this.fearLabel = this.isChineseLocale ? '恐懼' : $localize`Fear`;
           this.greedLabel = this.isChineseLocale ? '貪婪' : $localize`Greed`;
 
-          if (
-            this.hasPermissionToAccessFearAndGreedIndex &&
-            !this.fearAndGreedIndexData
-          ) {
+          if (this.hasPermissionToAccessFearAndGreedIndex) {
             this.loadFearAndGreedIndex();
           }
 
@@ -140,9 +147,16 @@ export class GfMarketsComponent implements OnInit {
   public onChangeFearAndGreedIndexMode(
     aFearAndGreedIndexMode: FearAndGreedIndexMode
   ) {
+    if (
+      aFearAndGreedIndexMode === 'CRYPTOCURRENCIES' &&
+      !this.hasPermissionToAccessFearAndGreedMarketData
+    ) {
+      return;
+    }
+
     this.fearAndGreedIndexMode = aFearAndGreedIndexMode;
 
-    this.initialize();
+    this.loadFearAndGreedIndex();
   }
 
   public get isChineseLocale() {
@@ -150,6 +164,48 @@ export class GfMarketsComponent implements OnInit {
   }
 
   private loadFearAndGreedIndex() {
+    if (this.fearAndGreedIndexMode === 'STOCKS') {
+      this.dataService
+        .fetchSymbolItem({
+          dataSource: this.info?.fearAndGreedDataSource,
+          includeHistoricalData: this.numberOfDays,
+          symbol: ghostfolioFearAndGreedIndexSymbol
+        })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: ({ historicalData, marketPrice }) => {
+            this.fearAndGreedIndex = marketPrice;
+            this.historicalDataItems = marketPrice
+              ? [
+                  ...(historicalData ?? []),
+                  {
+                    date: resetHours(new Date()).toISOString(),
+                    value: marketPrice
+                  }
+                ]
+              : [];
+
+            this.changeDetectorRef.markForCheck();
+          },
+          error: () => {
+            this.fearAndGreedIndex = undefined;
+            this.historicalDataItems = [];
+
+            this.changeDetectorRef.markForCheck();
+          }
+        });
+
+      return;
+    }
+
+    if (!this.hasPermissionToAccessFearAndGreedMarketData) {
+      this.fearAndGreedIndex = undefined;
+      this.historicalDataItems = [];
+      this.changeDetectorRef.markForCheck();
+
+      return;
+    }
+
     this.dataService
       .fetchMarketDataOfMarkets({ includeHistoricalData: this.numberOfDays })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -190,7 +246,9 @@ export class GfMarketsComponent implements OnInit {
           .fetchSymbolItem({
             dataSource: benchmark.dataSource,
             includeHistoricalData:
-              index < this.insightChartCount ? this.insightChartDays : undefined,
+              index < this.insightChartCount
+                ? this.insightChartDays
+                : this.insightCardDays,
             symbol: benchmark.symbol
           })
           .pipe(

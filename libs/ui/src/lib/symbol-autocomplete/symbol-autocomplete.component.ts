@@ -36,6 +36,7 @@ import {
 } from '@angular/material/form-field';
 import { MatInput, MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { AssetSubClass } from '@prisma/client';
 import { isString } from 'lodash';
 import { tap } from 'rxjs';
 import {
@@ -80,6 +81,7 @@ export class GfSymbolAutocompleteComponent
   extends AbstractMatFormField<LookupItem>
   implements DoCheck, OnChanges, OnInit
 {
+  @Input() public allowedAssetSubClasses: AssetSubClass[] = [];
   @Input() public defaultLookupItems: LookupItem[] = [];
   @Input() public isLoading = false;
 
@@ -155,12 +157,7 @@ export class GfSymbolAutocompleteComponent
         })
       )
       .subscribe((filteredLookupItems) => {
-        this.lookupItems = filteredLookupItems.map((lookupItem) => {
-          return {
-            ...lookupItem,
-            assetSubClassString: translate(lookupItem.assetSubClass)
-          };
-        });
+        this.lookupItems = this.prepareLookupItems(filteredLookupItems);
 
         this.isLoading = false;
 
@@ -197,21 +194,29 @@ export class GfSymbolAutocompleteComponent
   }
 
   public onUpdateSymbol(event: MatAutocompleteSelectedEvent) {
-    super.value = {
-      dataSource: event.option.value.dataSource,
-      symbol: event.option.value.symbol
-    } as LookupItem;
+    super.value = event.option.value as LookupItem;
   }
 
   private showDefaultOptions() {
-    this.lookupItems = this.defaultLookupItems.map((lookupItem) => {
-      return {
-        ...lookupItem,
-        assetSubClassString: translate(lookupItem.assetSubClass)
-      };
-    });
+    this.lookupItems = this.prepareLookupItems(this.defaultLookupItems);
 
     this.changeDetectorRef.markForCheck();
+  }
+
+  private prepareLookupItems(lookupItems: LookupItem[]) {
+    return lookupItems
+      .filter(({ assetSubClass }) => {
+        return (
+          this.allowedAssetSubClasses.length === 0 ||
+          this.allowedAssetSubClasses.includes(assetSubClass)
+        );
+      })
+      .map((lookupItem) => {
+        return {
+          ...lookupItem,
+          assetSubClassString: translate(lookupItem.assetSubClass)
+        };
+      });
   }
 
   private validateRequired() {

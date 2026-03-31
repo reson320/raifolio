@@ -1,4 +1,5 @@
 import { DataProviderService } from '@ghostfolio/api/services/data-provider/data-provider.service';
+import { FinancialModelingPrepService } from '@ghostfolio/api/services/data-provider/financial-modeling-prep/financial-modeling-prep.service';
 import { DataEnhancerInterface } from '@ghostfolio/api/services/data-provider/interfaces/data-enhancer.interface';
 import { ExchangeRateDataService } from '@ghostfolio/api/services/exchange-rate-data/exchange-rate-data.service';
 import { DataGatheringItem } from '@ghostfolio/api/services/interfaces/interfaces';
@@ -10,6 +11,8 @@ import {
   DATA_GATHERING_QUEUE_PRIORITY_HIGH,
   DATA_GATHERING_QUEUE_PRIORITY_LOW,
   DATA_GATHERING_QUEUE_PRIORITY_MEDIUM,
+  GATHER_ASSET_PROFILE_PROCESS_JOB_NAME,
+  GATHER_ASSET_PROFILE_PROCESS_JOB_OPTIONS,
   GATHER_HISTORICAL_MARKET_DATA_PROCESS_JOB_NAME,
   GATHER_HISTORICAL_MARKET_DATA_PROCESS_JOB_OPTIONS,
   PROPERTY_BENCHMARKS
@@ -41,6 +44,7 @@ export class DataGatheringService {
     private readonly dataGatheringQueue: Queue,
     private readonly dataProviderService: DataProviderService,
     private readonly exchangeRateDataService: ExchangeRateDataService,
+    private readonly financialModelingPrepService: FinancialModelingPrepService,
     private readonly prismaService: PrismaService,
     private readonly propertyService: PropertyService,
     private readonly symbolProfileService: SymbolProfileService
@@ -91,6 +95,63 @@ export class DataGatheringService {
       dataGatheringItems,
       priority: DATA_GATHERING_QUEUE_PRIORITY_LOW
     });
+  }
+
+  public async gatherSp500ConstituentHistory() {
+    const symbols = await this.financialModelingPrepService.getSp500Constituents();
+    const assetProfileIdentifiers = symbols.map((symbol) => {
+      return {
+        dataSource: DataSource.YAHOO,
+        symbol
+      };
+    });
+    const startDate = subYears(resetHours(new Date()), 10);
+
+    if (assetProfileIdentifiers.length <= 0) {
+      Logger.warn(
+        'Skipping S&P 500 constituent history gather because no constituent symbols were resolved',
+        'DataGatheringService'
+      );
+
+      return;
+    }
+
+    await this.addJobsToQueue(
+      assetProfileIdentifiers.map(({ dataSource, symbol }) => {
+        return {
+          data: {
+            dataSource,
+            symbol
+          },
+          name: GATHER_ASSET_PROFILE_PROCESS_JOB_NAME,
+          opts: {
+            ...GATHER_ASSET_PROFILE_PROCESS_JOB_OPTIONS,
+            jobId: getAssetProfileIdentifier({ dataSource, symbol }),
+            priority: DATA_GATHERING_QUEUE_PRIORITY_MEDIUM
+          }
+        };
+      })
+    );
+
+    await this.gatherSymbols({
+      dataGatheringItems: assetProfileIdentifiers.map(({ dataSource, symbol }) => {
+        return {
+          dataSource,
+          symbol,
+          date: startDate
+        };
+      }),
+      force: true,
+      priority: DATA_GATHERING_QUEUE_PRIORITY_LOW
+    });
+
+    Logger.log(
+      `Queued S&P 500 constituent history gathering for ${assetProfileIdentifiers.length} symbols from ${format(
+        startDate,
+        DATE_FORMAT
+      )}`,
+      'DataGatheringService'
+    );
   }
 
   public async gatherSymbol({ dataSource, date, symbol }: DataGatheringItem) {

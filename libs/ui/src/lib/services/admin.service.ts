@@ -177,6 +177,10 @@ export class AdminService {
     return this.http.post<void>('/api/v1/admin/gather/max', {});
   }
 
+  public gatherSp500ConstituentHistory() {
+    return this.http.post<void>('/api/v1/admin/gather/sp500', {});
+  }
+
   public gatherProfileData() {
     return this.http.post<void>('/api/v1/admin/gather/profile-data', {});
   }

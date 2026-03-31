@@ -1,0 +1,283 @@
+<div class="charts-page">
+  <div class="charts-page-header">
+    <div>
+      <h2 class="h3 mb-2">圖表</h2>
+      <p class="mb-0 text-muted">
+        以日線 K 圖檢視個別標的，搭配成交量、技術指標與畫線工具自行判讀。
+      </p>
+    </div>
+
+    <form
+      class="charts-search"
+      [formGroup]="chartForm"
+      (ngSubmit)="navigateToCharts()"
+    >
+      <mat-form-field appearance="outline" class="charts-search-field">
+        <mat-label>名稱、程式碼或 ISIN</mat-label>
+        <gf-symbol-autocomplete
+          formControlName="searchSymbol"
+          [allowedAssetSubClasses]="[stockAssetSubClass]"
+        />
+      </mat-form-field>
+      <button
+        color="primary"
+        mat-flat-button
+        type="submit"
+        [disabled]="chartForm.invalid"
+      >
+        開啟圖表
+      </button>
+    </form>
+  </div>
+
+  @if (isUnsupportedStockSelection) {
+    <div class="charts-banner charts-banner-warning">
+      目前圖表頁只支援上市公司股票。
+    </div>
+  }
+
+  @if (isLoading) {
+    <div class="charts-skeleton">
+      <ngx-skeleton-loader
+        animation="pulse"
+        [theme]="{ height: '40rem', width: '100%' }"
+      />
+    </div>
+  } @else if (!chartSeries) {
+    <div class="charts-empty">
+      <h3 class="h5 mb-2">選擇要查看的公司</h3>
+      <p class="mb-0 text-muted">
+        搜尋一個上市公司股票後，即可載入日線圖表、成交量與常用技術指標。
+      </p>
+    </div>
+  } @else if (!chartSeries.isSupported) {
+    <div class="charts-empty">
+      <h3 class="h5 mb-2">目前無法顯示這個圖表</h3>
+      <p class="mb-3 text-muted">{{ chartSeries.unsupportedReason }}</p>
+      <div class="charts-source-line">
+        <span>資料來源：{{ sourceLabel }}</span>
+        <span>資料更新：{{ updatedAtLabel }}</span>
+      </div>
+    </div>
+  } @else {
+    <div class="charts-hero">
+      <div>
+        <div class="charts-symbol">
+          {{ chartSeries.profile.symbol }}
+          <span class="charts-pill">日線</span>
+          <span class="charts-pill charts-pill-muted">{{ sourceLabel }}</span>
+        </div>
+        <h1 class="h3 mb-2">
+          {{
+            chartSeries.profile.companyName || chartSeries.profile.symbol
+          }}
+        </h1>
+        <p class="mb-0 text-muted">
+          {{
+            (chartSeries.profile.companyName || chartSeries.profile.symbol) +
+              ' · ' +
+              chartSeries.profile.symbol +
+              ' · 日線'
+          }}
+        </p>
+      </div>
+
+      <div class="charts-source-line">
+        <span>資料更新：{{ updatedAtLabel }}</span>
+        <span>根數：{{ chartSeries.candles.length }}</span>
+      </div>
+    </div>
+
+    <div class="charts-range-bar">
+      <div class="toolbar-label">區間</div>
+      <mat-button-toggle-group
+        name="range"
+        [value]="currentRange"
+        (change)="onChangeRange($event.value)"
+      >
+        @for (range of rangeOptions; track range) {
+          <mat-button-toggle [value]="range">{{ range }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </div>
+
+    <div class="charts-workbench">
+      <aside
+        class="charts-sidebar"
+        [class.is-collapsed]="isSidebarCollapsed"
+      >
+        <div class="charts-sidebar-header">
+          @if (!isSidebarCollapsed) {
+            <div>
+              <div class="toolbar-label">工具列</div>
+              <div class="charts-sidebar-subtitle">技術指標與畫線工具</div>
+            </div>
+          }
+
+          <button
+            mat-stroked-button
+            type="button"
+            class="charts-sidebar-toggle"
+            (click)="toggleSidebar()"
+          >
+            {{ isSidebarCollapsed ? '展開' : '收合' }}
+          </button>
+        </div>
+
+        @if (!isSidebarCollapsed) {
+          <div class="charts-sidebar-body">
+            <div class="charts-indicator-group">
+              <div class="toolbar-label">技術指標</div>
+              <div class="indicator-list indicator-list-sidebar">
+                @for (
+                  indicator of [
+                    'volume',
+                    'ma',
+                    'ema',
+                    'bollinger',
+                    'rsi',
+                    'macd'
+                  ];
+                  track indicator
+                ) {
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [class.is-active]="indicators[indicator]"
+                    (click)="toggleIndicator(indicator)"
+                  >
+                    {{ indicatorLabels[indicator] }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            <div class="charts-drawing-group">
+              <div class="toolbar-label">互動模式</div>
+              <div class="indicator-list indicator-list-sidebar">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [class.is-active]="!isSelectionMode && !activeDrawingTool"
+                  (click)="onSelectPanMode()"
+                >
+                  拖曳圖表
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [class.is-active]="isSelectionMode"
+                  (click)="onSelectDrawing()"
+                >
+                  選取圖形
+                </button>
+              </div>
+            </div>
+
+            <div class="charts-drawing-group">
+              <div class="toolbar-label">畫線工具</div>
+              <div class="indicator-list indicator-list-sidebar">
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [class.is-active]="activeDrawingTool === 'trend-line'"
+                  (click)="onSelectDrawingTool('trend-line')"
+                >
+                  趨勢線
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [class.is-active]="activeDrawingTool === 'horizontal-line'"
+                  (click)="onSelectDrawingTool('horizontal-line')"
+                >
+                  水平線
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [class.is-active]="activeDrawingTool === 'rectangle'"
+                  (click)="onSelectDrawingTool('rectangle')"
+                >
+                  矩形區間
+                </button>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="!selectedDrawingId"
+                  (click)="removeSelectedDrawing()"
+                >
+                  刪除選取
+                </button>
+              </div>
+            </div>
+
+            <div class="charts-sidebar-hint text-muted">
+              預設可用左鍵拖曳圖表；切到「選取圖形」或畫線工具後，左鍵才會交給圖形編輯。按住
+              Ctrl 再滾輪可縮放，右鍵可取消目前圖形操作並回到拖曳模式。
+            </div>
+          </div>
+        }
+      </aside>
+
+      <div class="charts-panels">
+        <div class="chart-panel chart-panel-main">
+          <div class="chart-panel-title">主圖</div>
+          <div
+            class="chart-stage"
+            (contextmenu)="onChartContextMenu($event)"
+            (wheel)="onChartWheel($event)"
+          >
+            <div #mainChartHost class="chart-host"></div>
+            <canvas
+              #overlayCanvas
+              class="drawing-layer"
+              [class.is-interactive]="isDrawingLayerInteractive"
+              (pointerdown)="onCanvasPointerDown($event)"
+            ></canvas>
+          </div>
+        </div>
+
+        <div class="chart-panel" [class.is-hidden]="!indicators.volume">
+          <div class="chart-panel-title">成交量</div>
+          <div #volumeChartHost class="chart-host chart-host-secondary"></div>
+        </div>
+
+        <div class="chart-panel" [class.is-hidden]="!indicators.rsi">
+          <div class="chart-panel-title">RSI</div>
+          <div #rsiChartHost class="chart-host chart-host-secondary"></div>
+        </div>
+
+        <div class="chart-panel" [class.is-hidden]="!indicators.macd">
+          <div class="chart-panel-title chart-panel-title-with-legend">
+            <span>MACD</span>
+            <div class="chart-legend">
+              <span class="chart-legend-item">
+                <span
+                  class="chart-legend-swatch"
+                  style="background-color: #60a5fa"
+                ></span>
+                MACD 線
+              </span>
+              <span class="chart-legend-item">
+                <span
+                  class="chart-legend-swatch"
+                  style="background-color: #f97316"
+                ></span>
+                訊號線
+              </span>
+              <span class="chart-legend-item">
+                <span
+                  class="chart-legend-swatch"
+                  style="background-color: rgba(34, 197, 94, 0.5)"
+                ></span>
+                柱狀圖
+              </span>
+            </div>
+          </div>
+          <div #macdChartHost class="chart-host chart-host-secondary"></div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

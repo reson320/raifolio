@@ -31,35 +31,57 @@ export class SymbolService {
       items: [dataGatheringItem]
     });
     const { currency, marketPrice } = quotes[dataGatheringItem.symbol] ?? {};
+    let effectiveMarketPrice = marketPrice;
+    let historicalData: HistoricalDataItem[] = [];
 
-    if (dataGatheringItem.dataSource && marketPrice >= 0) {
-      let historicalData: HistoricalDataItem[] = [];
+    if (dataGatheringItem.dataSource && includeHistoricalData > 0) {
+      const days = includeHistoricalData;
 
-      if (includeHistoricalData > 0) {
-        const days = includeHistoricalData;
+      const historicalMarketData = await this.marketDataService.getRange({
+        assetProfileIdentifiers: [
+          {
+            dataSource: dataGatheringItem.dataSource,
+            symbol: dataGatheringItem.symbol
+          }
+        ],
+        dateQuery: { gte: subDays(new Date(), days) }
+      });
 
-        const marketData = await this.marketDataService.getRange({
-          assetProfileIdentifiers: [
-            {
-              dataSource: dataGatheringItem.dataSource,
-              symbol: dataGatheringItem.symbol
-            }
-          ],
-          dateQuery: { gte: subDays(new Date(), days) }
-        });
+      historicalData = historicalMarketData.map(({ date, marketPrice: value }) => {
+        return {
+          value,
+          date: date.toISOString()
+        };
+      });
 
-        historicalData = marketData.map(({ date, marketPrice: value }) => {
-          return {
-            value,
-            date: date.toISOString()
-          };
-        });
+      if (!(effectiveMarketPrice >= 0) && historicalMarketData.length > 0) {
+        effectiveMarketPrice = historicalMarketData.at(-1)?.marketPrice;
       }
+    }
+
+    if (dataGatheringItem.dataSource && !(effectiveMarketPrice >= 0)) {
+      const [latestMarketData] = await this.marketDataService.marketDataItems({
+        orderBy: {
+          date: 'desc'
+        },
+        take: 1,
+        where: {
+          dataSource: dataGatheringItem.dataSource,
+          symbol: dataGatheringItem.symbol
+        }
+      });
+
+      if (latestMarketData) {
+        effectiveMarketPrice = latestMarketData.marketPrice;
+      }
+    }
+
+    if (dataGatheringItem.dataSource && effectiveMarketPrice >= 0) {
 
       return {
         currency,
         historicalData,
-        marketPrice,
+        marketPrice: effectiveMarketPrice,
         dataSource: dataGatheringItem.dataSource,
         symbol: dataGatheringItem.symbol
       };

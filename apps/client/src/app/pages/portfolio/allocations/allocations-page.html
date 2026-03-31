@@ -6,31 +6,59 @@
   </div>
   <div class="row">
     <div class="col">
+      <mat-card appearance="outlined" class="allocation-scope-card mb-3">
+        <mat-card-content class="align-items-center d-flex flex-wrap gap-3">
+          <div class="scope-copy">
+            <div class="scope-title" i18n>Allocation Scope</div>
+            <div class="scope-subtitle text-muted">
+              @if (selectedAllocationAccountId) {
+                <ng-container i18n>Showing allocations for the selected account only.</ng-container>
+              } @else {
+                <ng-container i18n>Showing allocation overview across all accounts.</ng-container>
+              }
+            </div>
+          </div>
+          <mat-form-field class="scope-select" subscriptSizing="dynamic">
+            <mat-label i18n>Account</mat-label>
+            <mat-select
+              [value]="selectedAllocationAccountId"
+              (selectionChange)="onAllocationAccountChanged($event.value)"
+            >
+              <mat-option [value]="null">
+                <ng-container i18n>Overview</ng-container>
+              </mat-option>
+              @for (account of availableAccounts; track account.id) {
+                <mat-option [value]="account.id">{{ account.name }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+        </mat-card-content>
+      </mat-card>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col">
       <mat-card appearance="outlined" class="mb-3">
         <mat-card-header class="mb-2 overflow-hidden w-100">
-          <mat-card-title class="m-0 text-truncate" i18n
-            >Proportion of Net Worth</mat-card-title
-          >
+          <mat-card-title class="m-0 text-truncate">{{
+            allocationProportionTitle
+          }}</mat-card-title>
           <gf-value
             class="justify-content-end l-2"
             size="medium"
             [isPercent]="true"
-            [value]="
-              isLoading
-                ? undefined
-                : portfolioDetails?.summary?.filteredValueInPercentage
-            "
+            [value]="allocationProportionValue"
           />
         </mat-card-header>
         <mat-card-content>
           <mat-progress-bar
             mode="determinate"
             [title]="
-              `${(
-                portfolioDetails?.summary?.filteredValueInPercentage * 100
-              ).toFixed(2)}%`
+              allocationProportionValue !== undefined
+                ? `${(allocationProportionValue * 100).toFixed(2)}%`
+                : ''
             "
-            [value]="portfolioDetails?.summary?.filteredValueInPercentage * 100"
+            [value]="(allocationProportionValue ?? 0) * 100"
           />
         </mat-card-content>
       </mat-card>
@@ -291,7 +319,7 @@
             [baseCurrency]="user?.settings?.baseCurrency"
             [colorScheme]="user?.settings?.colorScheme"
             [data]="accounts"
-            [isInPercent]="hasImpersonationId || user.settings.isRestrictedView"
+            [isInPercent]="true"
             [keys]="['id']"
             [locale]="user?.settings?.locale"
             (proportionChartClicked)="onAccountChartClicked($event)"

@@ -196,7 +196,7 @@
       </div>
 
       <div class="col-lg-4">
-        <div class="market-insight-panel h-100">
+        <div class="market-insight-panel mb-4">
           @if (hasPermissionToAccessFearAndGreedIndex) {
           @if (user?.settings?.isExperimentalFeatures) {
             <div class="align-items-center d-flex flex-grow-1 justify-content-end mb-3">
@@ -261,6 +261,7 @@
             </div>
           }
         </div>
+
       </div>
     </div>
   </div>
@@ -285,6 +286,7 @@
         [benchmarks]="benchmarks"
         [deviceType]="deviceType"
         [locale]="user?.settings?.locale || undefined"
+        [navigateToCompany]="true"
         [showSymbol]="false"
         [user]="user"
       />

@@ -11,10 +11,74 @@ export const routes: Routes = [
     children: [
       {
         path: '',
+        pathMatch: 'full',
         loadComponent: () =>
-          import('./markets-page.component').then(
-            (m) => m.GfMarketsPageComponent
+          import('../../components/markets/markets.component').then(
+            (m) => m.GfMarketsComponent
           )
+      },
+      {
+        path: publicRoutes.markets.subRoutes.company.path,
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./company/company-page.component').then(
+                (m) => m.GfCompanyPageComponent
+              ),
+            pathMatch: 'full'
+          },
+          {
+            path: ':dataSource/:symbol',
+            loadComponent: () =>
+              import('./company/company-page.component').then(
+                (m) => m.GfCompanyPageComponent
+              )
+          }
+        ],
+        title: publicRoutes.markets.subRoutes.company.title
+      },
+      {
+        path: publicRoutes.markets.subRoutes.charts.path,
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./charts/charts-page.component').then(
+                (m) => m.GfChartsPageComponent
+              ),
+            pathMatch: 'full'
+          },
+          {
+            path: ':dataSource/:symbol',
+            loadComponent: () =>
+              import('./charts/charts-page.component').then(
+                (m) => m.GfChartsPageComponent
+              )
+          }
+        ],
+        title: publicRoutes.markets.subRoutes.charts.title
+      },
+      {
+        path: publicRoutes.markets.subRoutes.presets.path,
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./presets/presets-page.component').then(
+                (m) => m.GfPresetsPageComponent
+              ),
+            pathMatch: 'full'
+          },
+          {
+            path: ':presetId',
+            loadComponent: () =>
+              import('./presets/presets-page.component').then(
+                (m) => m.GfPresetsPageComponent
+              )
+          }
+        ],
+        title: publicRoutes.markets.subRoutes.presets.title
       }
     ],
     component: GfMarketsPageComponent,

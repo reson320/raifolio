@@ -1,0 +1,99 @@
+<div class="presets-page">
+  <div class="presets-page-header">
+    <div>
+      <h2 class="h3 mb-2">常見預設圖表</h2>
+      <p class="mb-0 text-muted">
+        這裡提供固定配置的研究圖表。第一版先提供 S&amp;P 500 主圖均線與市場寬度組合。
+      </p>
+    </div>
+  </div>
+
+  <div class="preset-selector">
+    @for (preset of presetOptions; track preset.id) {
+      <button
+        class="preset-card"
+        type="button"
+        [class.is-active]="preset.id === currentPresetId"
+        (click)="onChangePreset(preset.id)"
+      >
+        <div class="preset-card-title">{{ preset.title }}</div>
+        <div class="preset-card-description text-muted">
+          {{ preset.description }}
+        </div>
+      </button>
+    }
+  </div>
+
+  <div class="preset-toolbar">
+    <div class="preset-toolbar-group">
+      <div class="toolbar-label">區間</div>
+      <mat-button-toggle-group
+        name="range"
+        [value]="currentRange"
+        (change)="onChangeRange($event.value)"
+      >
+        @for (range of rangeOptions; track range) {
+          <mat-button-toggle [value]="range">{{ range }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </div>
+  </div>
+
+  @if (isLoading) {
+    <div class="presets-skeleton">
+      <ngx-skeleton-loader
+        animation="pulse"
+        [theme]="{ height: '42rem', width: '100%' }"
+      />
+    </div>
+  } @else if (!presetChart) {
+    <div class="presets-empty">
+      <h3 class="h5 mb-2">尚未載入預設圖表</h3>
+      <p class="mb-0 text-muted">請選擇預設圖表並等待資料載入。</p>
+    </div>
+  } @else if (!presetChart.isSupported) {
+    <div class="presets-empty">
+      <h3 class="h5 mb-2">目前無法顯示這個預設圖表</h3>
+      <p class="mb-0 text-muted">{{ presetChart.unsupportedReason }}</p>
+    </div>
+  } @else {
+    <div class="preset-hero">
+      <div>
+        <div class="preset-hero-kicker">預設圖表</div>
+        <h1 class="h3 mb-2">{{ presetChart.title }}</h1>
+        <p class="mb-0 text-muted">
+          主圖資料來源：{{ sourceLabel }}。市場寬度使用 S&amp;P 500 成分股清單與本機歷史收盤價計算。
+        </p>
+      </div>
+
+      <div class="preset-meta">
+        <span>更新時間：{{ updatedAtLabel }}</span>
+        <span>成分股樣本數：{{ presetChart.sourceMeta.totalSymbols }}</span>
+      </div>
+    </div>
+
+    <div class="preset-panel">
+      <div class="chart-panel-title">
+        主圖：S&amp;P 500 + MA20 / MA50 / MA200
+      </div>
+      <div #mainChartHost class="chart-host chart-host-main"></div>
+    </div>
+
+    <div class="preset-panel">
+      <div class="chart-panel-title">
+        市場寬度：站上 20 / 50 / 200 日均線的 S&amp;P 500 股票比例
+      </div>
+      @if (presetChart.breadthSeries.length > 0) {
+        <div class="preset-thresholds text-muted">
+          基準線：15% 與 85%
+        </div>
+        <div #breadthChartHost class="chart-host chart-host-secondary"></div>
+      } @else {
+        <div class="preset-empty-state text-muted">
+          目前可用的 S&amp;P 500 成分股歷史資料樣本不足，暫不顯示市場寬度，避免用過少樣本畫出失真的 0% / 100% 線。
+          目前可用樣本數：{{ presetChart.sourceMeta.totalSymbols }}
+        </div>
+      }
+    </div>
+  }
+</div>

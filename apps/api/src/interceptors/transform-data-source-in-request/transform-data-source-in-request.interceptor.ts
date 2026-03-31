@@ -25,6 +25,23 @@ export class TransformDataSourceInRequestInterceptor<
     const http = context.switchToHttp();
     const request = http.getRequest();
 
+    for (const type of ['body', 'params', 'query']) {
+      const dataSourceValue = request[type]?.dataSource;
+
+      if (dataSourceValue && !DataSource[dataSourceValue]) {
+        // In Express 5, request.query is read-only, so request[type].dataSource cannot be directly modified
+        Object.defineProperty(request, type, {
+          configurable: true,
+          enumerable: true,
+          value: {
+            ...request[type],
+            dataSource: decodeDataSource(dataSourceValue)
+          },
+          writable: true
+        });
+      }
+    }
+
     if (this.configurationService.get('ENABLE_FEATURE_SUBSCRIPTION')) {
       if (request.body?.activities) {
         const dataSourceGhostfolioDataProvider = this.configurationService.get(
@@ -51,23 +68,6 @@ export class TransformDataSourceInRequestInterceptor<
             };
           }
         });
-      }
-
-      for (const type of ['body', 'params', 'query']) {
-        const dataSourceValue = request[type]?.dataSource;
-
-        if (dataSourceValue && !DataSource[dataSourceValue]) {
-          // In Express 5, request.query is read-only, so request[type].dataSource cannot be directly modified
-          Object.defineProperty(request, type, {
-            configurable: true,
-            enumerable: true,
-            value: {
-              ...request[type],
-              dataSource: decodeDataSource(dataSourceValue)
-            },
-            writable: true
-          });
-        }
       }
     } else {
       if (request.body?.activities) {

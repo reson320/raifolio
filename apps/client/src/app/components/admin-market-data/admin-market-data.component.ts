@@ -319,6 +319,17 @@ export class GfAdminMarketDataComponent implements AfterViewInit, OnInit {
       });
   }
 
+  public onGatherSp500ConstituentHistory() {
+    this.adminService
+      .gatherSp500ConstituentHistory()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        setTimeout(() => {
+          window.location.reload();
+        }, 300);
+      });
+  }
+
   public onGatherProfileData() {
     this.adminService
       .gatherProfileData()

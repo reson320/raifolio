@@ -1,3 +1,20 @@
 :host {
-  display: block;
+  color: rgb(var(--dark-primary-text));
+
+  .mat-mdc-tab-nav-panel {
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 576px) {
+    gap: 2rem;
+
+    .mat-mdc-tab-nav-panel {
+      padding-left: 0;
+      padding-right: 0;
+    }
+  }
+}
+
+:host-context(.theme-dark) {
+  color: rgb(var(--light-primary-text));
 }

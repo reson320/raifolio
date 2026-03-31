@@ -1,6 +1,31 @@
 :host {
   display: block;
 
+  .allocation-scope-card {
+    .mat-mdc-card-content {
+      justify-content: space-between;
+    }
+
+    .scope-copy {
+      min-width: 14rem;
+    }
+
+    .scope-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 0.25rem;
+    }
+
+    .scope-subtitle {
+      font-size: 0.875rem;
+    }
+
+    .scope-select {
+      margin-bottom: -1.25em;
+      min-width: min(100%, 18rem);
+    }
+  }
+
   .allocations-by-symbol {
     gf-portfolio-proportion-chart {
       max-width: 80vh;

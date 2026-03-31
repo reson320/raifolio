@@ -15,6 +15,7 @@ import {
 } from '@ghostfolio/common/config';
 import { DATE_FORMAT, isCurrency, parseDate } from '@ghostfolio/common/helper';
 import {
+  ChartCandle,
   DataProviderHistoricalResponse,
   DataProviderInfo,
   DataProviderResponse,
@@ -31,6 +32,7 @@ import {
   SymbolProfile
 } from '@prisma/client';
 import { isISIN } from 'class-validator';
+import * as cheerio from 'cheerio';
 import { countries } from 'countries-list';
 import {
   addDays,
@@ -382,6 +384,114 @@ export class FinancialModelingPrepService
         )} to ${format(to, DATE_FORMAT)}: [${error.name}] ${error.message}`
       );
     }
+  }
+
+  public async getHistoricalCandles({
+    from,
+    requestTimeout = this.configurationService.get('REQUEST_TIMEOUT'),
+    symbol,
+    to
+  }: GetHistoricalParams): Promise<ChartCandle[]> {
+    const MAX_YEARS_PER_REQUEST = 5;
+    const result: ChartCandle[] = [];
+
+    let currentFrom = from;
+
+    while (isBefore(currentFrom, to) || isSameDay(currentFrom, to)) {
+      const currentTo = isBefore(addYears(currentFrom, MAX_YEARS_PER_REQUEST), to)
+        ? addYears(currentFrom, MAX_YEARS_PER_REQUEST)
+        : to;
+
+      const queryParams = new URLSearchParams({
+        symbol,
+        apikey: this.apiKey,
+        from: format(currentFrom, DATE_FORMAT),
+        to: format(currentTo, DATE_FORMAT)
+      });
+
+      const historical = await fetch(
+        `${this.getUrl({ version: 'stable' })}/historical-price-eod/full?${queryParams.toString()}`,
+        {
+          signal: AbortSignal.timeout(requestTimeout)
+        }
+      ).then((res) => res.json());
+
+      for (const { close, date, high, low, open, volume } of historical) {
+        if (
+          open !== undefined &&
+          high !== undefined &&
+          low !== undefined &&
+          close !== undefined &&
+          (isSameDay(parseDate(date), currentFrom) ||
+            isAfter(parseDate(date), currentFrom)) &&
+          isBefore(parseDate(date), currentTo)
+        ) {
+          result.push({
+            close,
+            date,
+            high,
+            low,
+            open,
+            volume: volume ?? undefined
+          });
+        }
+      }
+
+      currentFrom = addYears(currentFrom, MAX_YEARS_PER_REQUEST);
+    }
+
+    return result.sort(({ date: a }, { date: b }) => {
+      return a.localeCompare(b);
+    });
+  }
+
+  public async getSp500Constituents({
+    requestTimeout = this.configurationService.get('REQUEST_TIMEOUT')
+  }: {
+    requestTimeout?: number;
+  } = {}) {
+    return this.getSp500ConstituentsFromWikipedia({ requestTimeout });
+  }
+
+  private async getSp500ConstituentsFromWikipedia({
+    requestTimeout
+  }: {
+    requestTimeout: number;
+  }) {
+    const html = await fetch(
+      'https://en.wikipedia.org/wiki/List_of_S%26P_500_companies',
+      {
+        headers: {
+          'User-Agent': 'Ghostfolio/1.0'
+        },
+        signal: AbortSignal.timeout(requestTimeout)
+      }
+    ).then((res) => res.text());
+
+    const $ = cheerio.load(html);
+    const symbols = $('#constituents tbody tr')
+      .map((_index, element) => {
+        return (
+          $(element)
+            .find('td')
+            .first()
+            .text()
+            .trim()
+            .replace(/\./g, '-')
+        );
+      })
+      .get()
+      .filter(Boolean)
+      .sort((a, b) => {
+        return a.localeCompare(b);
+      });
+
+    Logger.log(
+      `Using Wikipedia fallback for S&P 500 constituents (${symbols.length} symbols)`,
+      'FinancialModelingPrepService'
+    );
+
+    return symbols;
   }
 
   public getMaxNumberOfSymbolsPerRequest() {

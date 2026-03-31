@@ -6,13 +6,18 @@ import { MAX_TOP_HOLDINGS, UNKNOWN_KEY } from '@ghostfolio/common/config';
 import { prettifySymbol } from '@ghostfolio/common/helper';
 import {
   AssetProfileIdentifier,
+  Filter,
   HoldingWithParents,
   PortfolioDetails,
   PortfolioPosition,
   User
 } from '@ghostfolio/common/interfaces';
 import { hasPermission, permissions } from '@ghostfolio/common/permissions';
-import { Market, MarketAdvanced } from '@ghostfolio/common/types';
+import {
+  AccountWithValue,
+  Market,
+  MarketAdvanced
+} from '@ghostfolio/common/types';
 import { translate } from '@ghostfolio/ui/i18n';
 import { GfPortfolioProportionChartComponent } from '@ghostfolio/ui/portfolio-proportion-chart';
 import { GfPremiumIndicatorComponent } from '@ghostfolio/ui/premium-indicator';
@@ -31,10 +36,11 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { MatSelectModule } from '@angular/material/select';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
-  Account,
   AssetClass,
   AssetSubClass,
   DataSource,
@@ -51,7 +57,9 @@ import { DeviceDetectorService } from 'ngx-device-detector';
     GfValueComponent,
     GfWorldMapChartComponent,
     MatCardModule,
+    MatFormFieldModule,
     MatProgressBarModule,
+    MatSelectModule,
     NgClass
   ],
   selector: 'gf-allocations-page',
@@ -59,8 +67,12 @@ import { DeviceDetectorService } from 'ngx-device-detector';
   templateUrl: './allocations-page.html'
 })
 export class GfAllocationsPageComponent implements OnInit {
+  public availableAccounts: Pick<
+    AccountWithValue,
+    'allocationInPercentage' | 'id' | 'name' | 'valueInBaseCurrency'
+  >[] = [];
   public accounts: {
-    [id: string]: Pick<Account, 'name'> & {
+    [id: string]: Pick<AccountWithValue, 'name'> & {
       id: string;
       value: number;
     };
@@ -103,6 +115,7 @@ export class GfAllocationsPageComponent implements OnInit {
     };
   };
   public portfolioDetails: PortfolioDetails;
+  public selectedAllocationAccountId: string | null = null;
   public sectors: {
     [name: string]: { name: string; value: number };
   };
@@ -137,8 +150,14 @@ export class GfAllocationsPageComponent implements OnInit {
     this.route.queryParams
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {
+        this.selectedAllocationAccountId = params['allocationAccountId'] ?? null;
+
         if (params['accountId'] && params['accountDetailDialog']) {
           this.openAccountDetailDialog(params['accountId']);
+        }
+
+        if (this.user) {
+          this.refreshAllocations();
         }
       });
   }
@@ -163,25 +182,8 @@ export class GfAllocationsPageComponent implements OnInit {
             this.hasImpersonationId || this.user.settings.isRestrictedView
               ? `{0}%`
               : `{0} ${this.user?.settings?.baseCurrency}`;
-
-          this.isLoading = true;
-
-          this.initialize();
-
-          this.fetchPortfolioDetails()
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((portfolioDetails) => {
-              this.initialize();
-
-              this.portfolioDetails = portfolioDetails;
-
-              this.initializeAllocationsData();
-
-              this.isLoading = false;
-
-              this.changeDetectorRef.markForCheck();
-            });
-
+          this.fetchAvailableAccounts();
+          this.refreshAllocations();
           this.changeDetectorRef.markForCheck();
         }
       });
@@ -205,6 +207,36 @@ export class GfAllocationsPageComponent implements OnInit {
     }
   }
 
+  public onAllocationAccountChanged(accountId: string | null) {
+    this.router.navigate([], {
+      queryParams: {
+        allocationAccountId: accountId || null
+      },
+      queryParamsHandling: 'merge',
+      relativeTo: this.route
+    });
+  }
+
+  public get allocationProportionTitle() {
+    return this.selectedAllocationAccountId
+      ? translate('Proportion of Portfolio')
+      : translate('Proportion of Net Worth');
+  }
+
+  public get allocationProportionValue() {
+    if (this.isLoading) {
+      return undefined;
+    }
+
+    if (this.selectedAllocationAccountId) {
+      return this.availableAccounts.find(({ id }) => {
+        return id === this.selectedAllocationAccountId;
+      })?.allocationInPercentage;
+    }
+
+    return this.portfolioDetails?.summary?.filteredValueInPercentage;
+  }
+
   private extractEtfProvider({
     assetSubClass,
     name
@@ -222,9 +254,44 @@ export class GfAllocationsPageComponent implements OnInit {
 
   private fetchPortfolioDetails() {
     return this.dataService.fetchPortfolioDetails({
-      filters: this.userService.getFilters(),
+      filters: this.getPortfolioFilters(),
       withMarkets: true
     });
+  }
+
+  private fetchAvailableAccounts() {
+    this.dataService
+      .fetchAccounts()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(({ accounts }) => {
+        this.availableAccounts = accounts.map(
+          ({ allocationInPercentage, id, name, valueInBaseCurrency }) => {
+            return {
+              allocationInPercentage,
+              id,
+              name,
+              valueInBaseCurrency
+            };
+          }
+        );
+
+        this.changeDetectorRef.markForCheck();
+      });
+  }
+
+  private getPortfolioFilters(): Filter[] {
+    const filters = this.userService.getFilters().filter(({ type }) => {
+      return type !== 'ACCOUNT';
+    });
+
+    if (this.selectedAllocationAccountId) {
+      filters.push({
+        id: this.selectedAllocationAccountId,
+        type: 'ACCOUNT'
+      });
+    }
+
+    return filters;
   }
 
   private initialize() {
@@ -300,26 +367,48 @@ export class GfAllocationsPageComponent implements OnInit {
         value: 0
       }
     };
+    this.totalValueInEtf = 0;
     this.topHoldingsMap = {};
   }
 
+  private refreshAllocations() {
+    this.isLoading = true;
+
+    this.initialize();
+
+    this.fetchPortfolioDetails()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((portfolioDetails) => {
+        this.initialize();
+
+        this.portfolioDetails = portfolioDetails;
+
+        this.initializeAllocationsData();
+
+        this.isLoading = false;
+
+        this.changeDetectorRef.markForCheck();
+      });
+  }
+
   private initializeAllocationsData() {
+    const totalAccountValueInBaseCurrency = Object.values(
+      this.portfolioDetails.accounts
+    ).reduce((sum, { valueInBaseCurrency }) => {
+      return sum + valueInBaseCurrency;
+    }, 0);
+
     for (const [
       id,
-      { name, valueInBaseCurrency, valueInPercentage }
+      { name, valueInBaseCurrency }
     ] of Object.entries(this.portfolioDetails.accounts)) {
-      let value = 0;
-
-      if (this.hasImpersonationId) {
-        value = valueInPercentage;
-      } else {
-        value = valueInBaseCurrency;
-      }
-
       this.accounts[id] = {
         id,
         name,
-        value
+        value:
+          totalAccountValueInBaseCurrency > Number.EPSILON
+            ? valueInBaseCurrency / totalAccountValueInBaseCurrency
+            : 0
       };
     }
 

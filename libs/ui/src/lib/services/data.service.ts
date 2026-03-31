@@ -31,6 +31,9 @@ import {
   AssetResponse,
   BenchmarkMarketDataDetailsResponse,
   BenchmarkResponse,
+  ChartRange,
+  ChartSeriesApiResponse,
+  CompanyAnalysisApiResponse,
   CreateStripeCheckoutSessionResponse,
   DataProviderHealthResponse,
   DataProviderHistoricalResponse,
@@ -50,6 +53,7 @@ import {
   PortfolioInvestmentsResponse,
   PortfolioPerformanceResponse,
   PortfolioReportResponse,
+  PresetChartApiResponse,
   PublicPortfolioResponse,
   SymbolItem,
   User,
@@ -403,6 +407,34 @@ export class DataService {
     return this.http.get<BenchmarkResponse>('/api/v1/benchmarks');
   }
 
+  public fetchCompanyAnalysis({
+    dataSource,
+    symbol
+  }: AssetProfileIdentifier): Observable<CompanyAnalysisApiResponse> {
+    return this.http.get<CompanyAnalysisApiResponse>(
+      `/api/v1/companies/${dataSource}/${symbol}`
+    );
+  }
+
+  public fetchChartSeries({
+    dataSource,
+    range,
+    symbol
+  }: {
+    dataSource: DataSource | string;
+    range: ChartRange;
+    symbol: string;
+  }): Observable<ChartSeriesApiResponse> {
+    let params = new HttpParams();
+
+    params = params.append('range', range);
+
+    return this.http.get<ChartSeriesApiResponse>(
+      `/api/v1/charts/${dataSource}/${symbol}`,
+      { params }
+    );
+  }
+
   public fetchDataProviderHealth(dataSource: DataSource) {
     return this.http.get<DataProviderHealthResponse>(
       `/api/v1/health/data-provider/${dataSource}`
@@ -521,6 +553,25 @@ export class DataService {
 
   public fetchPlatforms() {
     return this.http.get<PlatformsResponse>('/api/v1/platforms');
+  }
+
+  public fetchPresetChart({
+    presetId,
+    range
+  }: {
+    presetId: string;
+    range?: ChartRange;
+  }) {
+    let params = new HttpParams();
+
+    if (range) {
+      params = params.append('range', range);
+    }
+
+    return this.http.get<PresetChartApiResponse>(
+      `/api/v1/charts/presets/${presetId}`,
+      { params }
+    );
   }
 
   public fetchPortfolioDetails({

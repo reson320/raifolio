@@ -80,6 +80,12 @@ import { DataProviderService } from './data-provider.service';
     },
     YahooFinanceDataEnhancerService
   ],
-  exports: [DataProviderService, ManualService, YahooFinanceService]
+  exports: [
+    DataProviderService,
+    FinancialModelingPrepService,
+    ManualService,
+    YahooFinanceDataEnhancerService,
+    YahooFinanceService
+  ]
 })
 export class DataProviderModule {}

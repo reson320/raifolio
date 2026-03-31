@@ -116,6 +116,13 @@ export class AdminController {
   }
 
   @HasPermission(permissions.accessAdminControl)
+  @Post('gather/sp500')
+  @UseGuards(AuthGuard('jwt'), HasPermissionGuard)
+  public async gatherSp500ConstituentHistory(): Promise<void> {
+    await this.dataGatheringService.gatherSp500ConstituentHistory();
+  }
+
+  @HasPermission(permissions.accessAdminControl)
   @Post('gather/profile-data')
   @UseGuards(AuthGuard('jwt'), HasPermissionGuard)
   public async gatherProfileData(): Promise<void> {

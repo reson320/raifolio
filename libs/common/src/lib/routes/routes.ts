@@ -258,6 +258,37 @@ export const publicRoutes: Record<string, PublicRoute> = {
   markets: {
     path: $localize`:kebab-case@@routes.markets:markets`,
     routerLink: ['/' + $localize`:kebab-case@@routes.markets:markets`],
+    subRoutes: {
+      charts: {
+        path: 'charts',
+        routerLink: [
+          '/' + $localize`:kebab-case@@routes.markets:markets`,
+          'charts'
+        ],
+        title: $localize`Charts`
+      },
+      presets: {
+        path: 'presets',
+        routerLink: [
+          '/' + $localize`:kebab-case@@routes.markets:markets`,
+          'presets'
+        ],
+        title: $localize`Presets`
+      },
+      company: {
+        path: 'company',
+        routerLink: [
+          '/' + $localize`:kebab-case@@routes.markets:markets`,
+          'company'
+        ],
+        title: $localize`Company`
+      },
+      overview: {
+        path: '',
+        routerLink: ['/' + $localize`:kebab-case@@routes.markets:markets`],
+        title: $localize`Markets`
+      }
+    },
     title: $localize`Markets`
   },
   openStartup: {
